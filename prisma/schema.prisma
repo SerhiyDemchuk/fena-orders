@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Currency {
+  GBP
+  EUR
+}
+
+enum Country {
+  GB
+  IE
+}
+
+enum Category {
+  furniture
+  electronics
+}
+
+enum OrderStatus {
+  pending
+  confirmed
+  cancelled
+  refunded
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  expired
+  refunded
+}
+
+model Customer {
+  id                   String   @id
+  name                 String
+  email                String   @unique
+  deliveryCountry      Country
+  orderCurrency        Currency
+  completedOrdersCount Int      @default(0)
+  abandonedOrdersCount Int      @default(0)
+  coupons              Coupon[]
+  orders               Order[]
+}
+
+model Coupon {
+  id                 Int       @id @default(autoincrement())
+  customerId         String
+  code               String
+  expired            Boolean
+  discountPercentage Int
+  category           Category?
+  customer           Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, code])
+}
+
+model Product {
+  id                         String     @id
+  name                       String
+  shortDescription           String
+  inStock                    Int
+  allowSellingWhenOutOfStock Boolean
+  category                   Category?
+  priceGbpMinor              Int?
+  priceEurMinor              Int?
+  items                      OrderItem[]
+}
+
+model Order {
+  id              String        @id @default(uuid())
+  customerId      String
+  currency        Currency
+  deliveryCountry Country
+  status          OrderStatus   @default(pending)
+  paymentStatus   PaymentStatus @default(pending)
+  couponCode      String?
+  subtotal        Int
+  discount        Int
+  vatRateBp       Int
+  vat             Int
+  total           Int
+  createdAt       DateTime      @default(now())
+  expiresAt       DateTime
+  paidAt          DateTime?
+  refundedAt      DateTime?
+  customer        Customer      @relation(fields: [customerId], references: [id])
+  items           OrderItem[]
+  attempts        PaymentAttempt[]
+  refund          Refund?
+
+  @@index([customerId, createdAt])
+  @@index([paymentStatus, expiresAt])
+}
+
+model OrderItem {
+  id        Int       @id @default(autoincrement())
+  orderId   String
+  productId String
+  name      String
+  unitPrice Int
+  quantity  Int
+  category  Category?
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+model PaymentAttempt {
+  id        Int      @id @default(autoincrement())
+  orderId   String
+  success   Boolean
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Refund {
+  id        Int      @id @default(autoincrement())
+  orderId   String   @unique
+  amount    Int
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id])
+}
