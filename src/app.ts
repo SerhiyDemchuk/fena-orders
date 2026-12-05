@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import { HttpError } from './errors.js';
 import { productsRoutes } from './products/products.routes.js';
+import { ordersRoutes } from './orders/orders.routes.js';
 
 export function buildApp() {
   const app = Fastify({ logger: false });
@@ -25,7 +26,8 @@ export function buildApp() {
   app.get('/health', async () => {
     return { status: 'ok' };
   });
-  app.register(productsRoutes);
 
+  app.register(productsRoutes);
+  app.register(ordersRoutes);
   return app;
 }
