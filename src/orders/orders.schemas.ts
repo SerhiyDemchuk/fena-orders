@@ -1,0 +1,23 @@
+import { z } from 'zod';
+
+export const createOrderSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    items: z
+      .array(
+        z.object({
+          productId: z.string().min(1),
+          quantity: z.number().int().min(1).max(100),
+        }),
+      )
+      .min(1)
+      .max(50),
+    couponCode: z.string().trim().toUpperCase().min(1).max(50).optional(),
+  })
+  .strict()
+  .refine((v) => new Set(v.items.map((i) => i.productId)).size === v.items.length, {
+    message: 'Duplicate products in items',
+    path: ['items'],
+  });
+
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;
