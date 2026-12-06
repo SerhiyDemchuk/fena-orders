@@ -228,3 +228,114 @@ describe('GET /orders/:id', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+
+const pay = (id: string, email: string, outcome: string) =>
+  app.inject({ method: 'POST', url: `/orders/${id}/payments`, payload: { email, outcome } });
+
+const paymentStatusOf = async (id: string) =>
+  (await prisma.order.findUniqueOrThrow({ where: { id } })).paymentStatus;
+
+const completedCountOf = async (customerId: string) =>
+  (await prisma.customer.findUniqueOrThrow({ where: { id: customerId } })).completedOrdersCount;
+
+describe('POST /orders/:id/payments', () => {
+  it('a successful payment updates the client\'s statuses and counter', async () => {
+    const order = await createFor('alice@example.com');
+    const res = await pay(order.id, 'alice@example.com', 'success');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().success).toBe(true);
+    expect(res.json().order).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' });
+    expect(res.json().order.paidAt).not.toBeNull();
+    expect(await completedCountOf('cus_alice')).toBe(1);
+  });
+
+  it('an unsuccessful attempt does not change the order, but it is recorded.', async () => {
+    const order = await createFor('alice@example.com');
+    const res = await pay(order.id, 'alice@example.com', 'failure');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().success).toBe(false);
+    expect(await paymentStatusOf(order.id)).toBe('pending');
+    expect(await completedCountOf('cus_alice')).toBe(0);
+    expect(await prisma.paymentAttempt.count({ where: { orderId: order.id, success: false } })).toBe(1);
+  });
+
+  it('after a failure, you can make a successful payment.', async () => {
+    const order = await createFor('alice@example.com');
+    await pay(order.id, 'alice@example.com', 'failure');
+    const res = await pay(order.id, 'alice@example.com', 'success');
+    expect(res.json().success).toBe(true);
+    expect(await prisma.paymentAttempt.count({ where: { orderId: order.id } })).toBe(2);
+  });
+
+  it('409 for a repeat payment, the counter increments once', async () => {
+    const order = await createFor('alice@example.com');
+    await pay(order.id, 'alice@example.com', 'success');
+    const second = await pay(order.id, 'alice@example.com', 'success');
+
+    expect(second.statusCode).toBe(409);
+    expect(await completedCountOf('cus_alice')).toBe(1);
+  });
+
+  it('two simultaneous payments: exactly one goes through', async () => {
+    const order = await createFor('alice@example.com');
+    const [a, b] = await Promise.all([
+      pay(order.id, 'alice@example.com', 'success'),
+      pay(order.id, 'alice@example.com', 'success'),
+    ]);
+
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    expect(await completedCountOf('cus_alice')).toBe(1);
+    expect(await prisma.paymentAttempt.count({ where: { orderId: order.id, success: true } })).toBe(1);
+  });
+
+  it('409, if the deadline has passed but the worker hasn\'t finished the job yet', async () => {
+    const order = await createFor('alice@example.com');
+    await prisma.order.update({ where: { id: order.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+
+    const res = await pay(order.id, 'alice@example.com', 'success');
+    expect(res.statusCode).toBe(409);
+    expect(await paymentStatusOf(order.id)).toBe('pending');
+    expect(await completedCountOf('cus_alice')).toBe(0);
+  });
+
+  it('409 for an order in \'expired\' status', async () => {
+    const order = await createFor('alice@example.com');
+    await prisma.order.update({ where: { id: order.id }, data: { paymentStatus: 'expired', status: 'cancelled' } });
+
+    const res = await pay(order.id, 'alice@example.com', 'success');
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toContain('expired');
+  });
+
+  it('404 for someone else\'s order; the order has not changed', async () => {
+    const order = await createFor('alice@example.com');
+    const res = await pay(order.id, 'bob@example.com', 'success');
+
+    expect(res.statusCode).toBe(404);
+    expect(await paymentStatusOf(order.id)).toBe('pending');
+  });
+
+  it.each([{ outcome: 'maybe' }, { outcome: 'success', extra: 1 }, {}])('400 onto an inappropriate body %j', async (body) => {
+    const order = await createFor('alice@example.com');
+    const res = await app.inject({
+      method: 'POST',
+      url: `/orders/${order.id}/payments`,
+      payload: { email: 'alice@example.com', ...body },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('five simultaneous payments: exactly one goes through', async () => {
+    const order = await createFor('alice@example.com');
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => pay(order.id, 'alice@example.com', 'success')),
+    );
+
+    expect(results.filter((r) => r.statusCode === 200)).toHaveLength(1);
+    expect(results.filter((r) => r.statusCode === 409)).toHaveLength(4);
+    expect(await completedCountOf('cus_alice')).toBe(1);
+  });
+});

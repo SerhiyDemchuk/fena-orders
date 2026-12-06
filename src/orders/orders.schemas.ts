@@ -22,6 +22,8 @@ export const createOrderSchema = z
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 
+
+
 const emailSchema = z.string().trim().toLowerCase().email().max(254);
 
 export const listOrdersQuerySchema = z
@@ -34,3 +36,12 @@ export const listOrdersQuerySchema = z
 export const getOrderQuerySchema = z.object({ email: emailSchema }).strict();
 
 export const orderIdParamsSchema = z.object({ id: z.uuid() }).strict();
+
+
+
+export const paymentBodySchema = z
+  .object({
+    email: emailSchema,
+    outcome: z.enum(['success', 'failure']),
+  })
+  .strict();
