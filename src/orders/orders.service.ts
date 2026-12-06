@@ -68,3 +68,25 @@ export async function createOrder(input: CreateOrderInput) {
 
   return toOrderDto(order);
 }
+
+export async function listOrders(email: string, limit: number) {
+  const customer = await prisma.customer.findUnique({ where: { email } });
+  if (!customer) throw new HttpError(404, 'Customer not found');
+
+  const orders = await prisma.order.findMany({
+    where: { customerId: customer.id },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+    include: { items: { orderBy: { id: 'asc' } } },
+  });
+  return orders.map(toOrderDto);
+}
+
+export async function getOrder(email: string, id: string) {
+  const order = await prisma.order.findFirst({
+    where: { id, customer: { email } },
+    include: { items: { orderBy: { id: 'asc' } } },
+  });
+  if (!order) throw new HttpError(404, 'Order not found');
+  return toOrderDto(order);
+}

@@ -21,3 +21,16 @@ export const createOrderSchema = z
   });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+const emailSchema = z.string().trim().toLowerCase().email().max(254);
+
+export const listOrdersQuerySchema = z
+  .object({
+    email: emailSchema,
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+
+export const getOrderQuerySchema = z.object({ email: emailSchema }).strict();
+
+export const orderIdParamsSchema = z.object({ id: z.uuid() }).strict();

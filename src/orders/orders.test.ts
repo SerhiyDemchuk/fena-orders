@@ -135,3 +135,96 @@ describe('POST /orders: warehouse', () => {
     expect(await stockOf('prod_desk')).toBe(0);
   });
 });
+
+const get = (url: string, query?: Record<string, string>) =>
+  app.inject({ method: 'GET', url, query });
+
+const createFor = async (email: string, productId = 'prod_sofa') => {
+  const res = await post({ email, items: [{ productId, quantity: 1 }] });
+  return res.json() as { id: string };
+};
+
+describe('GET /orders', () => {
+  it('returns only this customer\'s orders', async () => {
+    const a = await createFor('alice@example.com');
+    await createFor('bob@example.com', 'prod_headphones');
+
+    const res = await get('/orders', { email: 'alice@example.com' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().map((o: { id: string }) => o.id)).toEqual([a.id]);
+  });
+
+  it('sorts from newest to oldest', async () => {
+    const first = await createFor('alice@example.com');
+    const second = await createFor('alice@example.com');
+
+    await prisma.order.update({ where: { id: first.id }, data: { createdAt: new Date('2026-01-01T10:00:00Z') } });
+    await prisma.order.update({ where: { id: second.id }, data: { createdAt: new Date('2026-01-01T11:00:00Z') } });
+
+    const res = await get('/orders', { email: 'alice@example.com' });
+    expect(res.json().map((o: { id: string }) => o.id)).toEqual([second.id, first.id]);
+  });
+
+  it('set limit', async () => {
+    await createFor('alice@example.com');
+    await createFor('alice@example.com');
+    const res = await get('/orders', { email: 'alice@example.com', limit: '1' });
+    expect(res.json()).toHaveLength(1);
+  });
+
+  it('an empty list for a client with no orders', async () => {
+    const res = await get('/orders', { email: 'carol@example.com' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([]);
+  });
+
+  it('404 for the unknown client', async () => {
+    const res = await get('/orders', { email: 'nobody@example.com' });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it.each([{}, { email: 'not-an-email' }, { email: 'alice@example.com', limit: '0' }, { email: 'alice@example.com', limit: '101' }])(
+    '400 for incorrect params',
+    async (query) => {
+      const res = await get('/orders', query as Record<string, string>);
+      expect(res.statusCode).toBe(400);
+    },
+  );
+});
+
+describe('GET /orders/:id', () => {
+  it('returns an order with line items and amounts', async () => {
+    const created = await createFor('alice@example.com');
+    const res = await get(`/orders/${created.id}`, { email: 'alice@example.com' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: created.id, paymentStatus: 'pending', total: 59880 });
+    expect(res.json().items).toHaveLength(1);
+  });
+
+  it('same order is found even when the email address is in a different case.', async () => {
+    const created = await createFor('alice@example.com');
+    const res = await get(`/orders/${created.id}`, { email: 'ALICE@example.com' });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('404 An order that isn\'t yours and an order that doesn\'t exist are indistinguishable.', async () => {
+    const created = await createFor('alice@example.com');
+    const foreign = await get(`/orders/${created.id}`, { email: 'bob@example.com' });
+    const missing = await get('/orders/00000000-0000-4000-8000-000000000000', { email: 'bob@example.com' });
+
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.statusCode).toBe(missing.statusCode);
+    expect(foreign.json()).toEqual(missing.json());
+  });
+
+  it('400 for id, which is not UUID', async () => {
+    const res = await get('/orders/abc', { email: 'alice@example.com' });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('400 without email', async () => {
+    const created = await createFor('alice@example.com');
+    const res = await get(`/orders/${created.id}`);
+    expect(res.statusCode).toBe(400);
+  });
+});
