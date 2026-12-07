@@ -339,3 +339,104 @@ describe('POST /orders/:id/payments', () => {
     expect(await completedCountOf('cus_alice')).toBe(1);
   });
 });
+
+
+const refund = (id: string, email: string) =>
+  app.inject({ method: 'POST', url: `/orders/${id}/refund`, payload: { email } });
+
+const createPaid = async (email = 'alice@example.com', productId = 'prod_sofa') => {
+  const order = await createFor(email, productId);
+  await pay(order.id, email, 'success');
+  return order;
+};
+
+describe('POST /orders/:id/refund', () => {
+  it('A full refund changes the statuses and creates a record for the entire amount.', async () => {
+    const order = await createPaid();
+    const res = await refund(order.id, 'alice@example.com');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'refunded', paymentStatus: 'refunded' });
+    expect(res.json().refundedAt).not.toBeNull();
+
+    const record = await prisma.refund.findUniqueOrThrow({ where: { orderId: order.id } });
+    expect(record.amount).toBe(res.json().total);
+  });
+
+  it('The client counter and the warehouse remain unchanged.', async () => {
+    const order = await createPaid();
+    const stockBefore = await stockOf('prod_sofa');
+    await refund(order.id, 'alice@example.com');
+
+    expect(await completedCountOf('cus_alice')).toBe(1);
+    expect(await stockOf('prod_sofa')).toBe(stockBefore);
+  });
+
+  it('409 for an unpaid order', async () => {
+    const order = await createFor('alice@example.com');
+    const res = await refund(order.id, 'alice@example.com');
+    expect(res.statusCode).toBe(409);
+    expect(await prisma.refund.count()).toBe(0);
+  });
+
+  it('409 for an expired order', async () => {
+    const order = await createFor('alice@example.com');
+    await prisma.order.update({ where: { id: order.id }, data: { paymentStatus: 'expired', status: 'cancelled' } });
+    const res = await refund(order.id, 'alice@example.com');
+    expect(res.statusCode).toBe(409);
+  });
+
+  it('409 for a repeat return, one entry', async () => {
+    const order = await createPaid();
+    await refund(order.id, 'alice@example.com');
+    const second = await refund(order.id, 'alice@example.com');
+
+    expect(second.statusCode).toBe(409);
+    expect(await prisma.refund.count({ where: { orderId: order.id } })).toBe(1);
+  });
+
+  it('Five simultaneous returns: exactly one goes through', async () => {
+    const order = await createPaid();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => refund(order.id, 'alice@example.com')),
+    );
+
+    expect(results.filter((r) => r.statusCode === 200)).toHaveLength(1);
+    expect(results.filter((r) => r.statusCode === 409)).toHaveLength(4);
+    expect(await prisma.refund.count({ where: { orderId: order.id } })).toBe(1);
+  });
+
+  it('A returned order cannot be paid for again.', async () => {
+    const order = await createPaid();
+    await refund(order.id, 'alice@example.com');
+    const res = await pay(order.id, 'alice@example.com', 'success');
+    expect(res.statusCode).toBe(409);
+    expect(await completedCountOf('cus_alice')).toBe(1);
+  });
+
+  it('404 for someone else\'s order, the order remains paid for', async () => {
+    const order = await createPaid();
+    const res = await refund(order.id, 'bob@example.com');
+    expect(res.statusCode).toBe(404);
+    expect(await paymentStatusOf(order.id)).toBe('paid');
+  });
+
+  it('A failure during the creation of a return record rolls back the status change.', async () => {
+    const order = await createPaid();
+    // we simulate an "already existing" return: inserting a second one would violate the UNIQUE constraint
+    await prisma.refund.create({ data: { orderId: order.id, amount: 1 } });
+
+    const res = await refund(order.id, 'alice@example.com');
+    expect(res.statusCode).toBe(500);
+    expect(await paymentStatusOf(order.id)).toBe('paid');
+  });
+
+  it.each([{}, { email: 'not-an-email' }, { email: 'alice@example.com', amount: 1 }])(
+    '400 onto an inappropriate body %j',
+    async (body) => {
+      const order = await createPaid();
+      const res = await app.inject({ method: 'POST', url: `/orders/${order.id}/refund`, payload: body });
+      expect(res.statusCode).toBe(400);
+    },
+  );
+});

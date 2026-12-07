@@ -4,13 +4,13 @@ import {
   createOrderSchema,
   getOrderQuerySchema,
   listOrdersQuerySchema,
-  orderIdParamsSchema, paymentBodySchema,
+  orderIdParamsSchema, paymentBodySchema, refundBodySchema,
 } from './orders.schemas.js';
 import {
   createOrder,
   getOrder,
   listOrders,
-  payOrder,
+  payOrder, refundOrder,
 } from './orders.service.js';
 
 export async function ordersRoutes(app: FastifyInstance) {
@@ -39,5 +39,12 @@ export async function ordersRoutes(app: FastifyInstance) {
     const { id } = validate(orderIdParamsSchema, req.params);
     const { email, outcome } = validate(paymentBodySchema, req.body);
     return payOrder(email, id, outcome);
+  });
+
+  // to refund
+  app.post('/orders/:id/refund', async (req) => {
+    const { id } = validate(orderIdParamsSchema, req.params);
+    const { email } = validate(refundBodySchema, req.body);
+    return refundOrder(email, id);
   });
 }
