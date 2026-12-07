@@ -11,7 +11,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "dev:worker": "tsx watch --env-file=.env src/worker.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
