@@ -6,7 +6,7 @@ export async function resetDb() {
     throw new Error('resetDb is allowed only on a test database');
   }
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "OrderItem", "PaymentAttempt", "Refund", "Order", "Coupon", "Product", "Customer" RESTART IDENTITY CASCADE',
+    'TRUNCATE "OrderItem", "PaymentAttempt", "Refund", "Order", "Coupon", "Product", "Customer", "Outbox" RESTART IDENTITY CASCADE',
   );
   await seedData(prisma);
 }

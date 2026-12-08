@@ -440,3 +440,50 @@ describe('POST /orders/:id/refund', () => {
     },
   );
 });
+
+
+describe('outbox during payment', () => {
+  it('a successful payment creates a record for an email', async () => {
+    const order = await createFor('alice@example.com');
+    await pay(order.id, 'alice@example.com', 'success');
+
+    const rows = await prisma.outbox.findMany({ where: { orderId: order.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ type: 'order_confirmation', status: 'pending', attempts: 0 });
+
+    const payload = rows[0].payload as { to: string; order: { id: string; total: number; paymentStatus: string } };
+    expect(payload.to).toBe('alice@example.com');
+    expect(payload.order).toMatchObject({ id: order.id, total: 59880, paymentStatus: 'paid' });
+  });
+
+  it('a failed payment does not generate a letter.', async () => {
+    const order = await createFor('alice@example.com');
+    await pay(order.id, 'alice@example.com', 'failure');
+    expect(await prisma.outbox.count()).toBe(0);
+  });
+
+  it('a repeat payment does not generate a second email', async () => {
+    const order = await createFor('alice@example.com');
+    await pay(order.id, 'alice@example.com', 'success');
+    await pay(order.id, 'alice@example.com', 'success');
+    expect(await prisma.outbox.count({ where: { orderId: order.id } })).toBe(1);
+  });
+
+  it('five simultaneous payments: letter one', async () => {
+    const order = await createFor('alice@example.com');
+    await Promise.all(Array.from({ length: 5 }, () => pay(order.id, 'alice@example.com', 'success')));
+    expect(await prisma.outbox.count({ where: { orderId: order.id } })).toBe(1);
+  });
+
+  it('an error during email recording triggers a payment reversal.', async () => {
+    const order = await createFor('alice@example.com');
+    // an existing record will violate a UNIQUE constraint during an insertion within a transaction
+    await prisma.outbox.create({ data: { type: 'order_confirmation', orderId: order.id, payload: {} } });
+
+    const res = await pay(order.id, 'alice@example.com', 'success');
+
+    expect(res.statusCode).toBe(500);
+    expect(await paymentStatusOf(order.id)).toBe('pending');
+    expect(await completedCountOf('cus_alice')).toBe(0);
+  });
+});

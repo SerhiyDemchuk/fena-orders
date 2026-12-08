@@ -128,7 +128,18 @@ export async function payOrder(email: string, id: string, outcome: 'success' | '
     });
     await tx.paymentAttempt.create({ data: { orderId: id, success: true } });
 
-    return tx.order.findUniqueOrThrow({ where: { id }, include: orderInclude });
+    const fresh = await tx.order.findUniqueOrThrow({ where: { id }, include: orderInclude });
+
+    await tx.outbox.create({
+      data: {
+        type: 'order_confirmation',
+        orderId: id,
+        // JSON.parse(JSON.stringify(...)) transforms Date to string: Prisma waits for empty JSON
+        payload: JSON.parse(JSON.stringify({ to: email, order: toOrderDto(fresh) })),
+      },
+    });
+
+    return fresh;
   });
 
   if (!paid) {
