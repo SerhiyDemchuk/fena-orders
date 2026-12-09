@@ -9,6 +9,43 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One-shot job: apply migrations and seed, then exit.
+  migrate:
+    build: .
+    command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/orders
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    command: npx tsx src/server.ts
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/orders
+      PORT: "3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build: .
+    command: npx tsx src/worker.ts
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/orders
+      MAIL_FAILURE_RATE: "0.3"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:

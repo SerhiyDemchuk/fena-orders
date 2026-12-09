@@ -2,8 +2,13 @@ import { prisma } from '../src/prisma.js';
 import { seedData } from '../src/seed-data.js';
 
 try {
-  await seedData(prisma);
-  console.log('Seed completed');
+  // Seed only an empty database so a restart never resets stock.
+  if ((await prisma.customer.count()) > 0) {
+    console.log('Database already seeded, skipping');
+  } else {
+    await seedData(prisma);
+    console.log('Seed completed');
+  }
 } finally {
   await prisma.$disconnect();
 }

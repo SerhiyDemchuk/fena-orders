@@ -93,6 +93,7 @@ model Order {
   items           OrderItem[]
   attempts        PaymentAttempt[]
   refund          Refund?
+  outbox Outbox[]
 
   @@index([customerId, createdAt])
   @@index([paymentStatus, expiresAt])
@@ -128,4 +129,28 @@ model Refund {
   amount    Int
   createdAt DateTime @default(now())
   order     Order    @relation(fields: [orderId], references: [id])
+}
+
+enum OutboxStatus {
+  pending
+  sent
+  dead
+}
+
+model Outbox {
+  id            Int          @id @default(autoincrement())
+  type          String
+  orderId       String
+  payload       Json
+  status        OutboxStatus @default(pending)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now())
+  lockedUntil   DateTime?
+  lastError     String?
+  createdAt     DateTime     @default(now())
+  sentAt        DateTime?
+  order         Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([type, orderId])
+  @@index([status, nextAttemptAt])
 }
