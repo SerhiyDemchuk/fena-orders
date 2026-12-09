@@ -1,6 +1,8 @@
 import { config } from './config.js';
 import { expireOrders } from './orders/expiry.js';
 import { prisma } from './prisma.js';
+import { processOutbox } from './outbox/process.js';
+import { simulatedMailer } from './mail/mailer.js';
 
 let stopping = false;
 const stop = () => {
@@ -21,6 +23,14 @@ while (!stopping) {
   } catch (err) {
     console.error('Expiry run failed:', err);
   }
+
+  try {
+    const { sent, failed } = await processOutbox({ send: simulatedMailer });
+    if (sent + failed > 0) console.log(`Outbox: sent ${sent}, failed ${failed}`);
+  } catch (err) {
+    console.error('Outbox run failed:', err);
+  }
+
   await sleep(config.WORKER_INTERVAL_MS);
 }
 

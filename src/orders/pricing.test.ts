@@ -66,3 +66,45 @@ describe('the country sets the rate; the currency is not involved', () => {
     expect(t).toEqual({ subtotal: 75898, discount: 0, vatRateBp: 2000, vat: 15180, total: 91078 });
   });
 });
+
+describe('edge cases', () => {
+  it('100% coupon gives a zero total, never negative', () => {
+    const t = calculateTotals([sofa], 'GB', { discountPercentage: 100, category: null });
+    expect(t).toEqual({ subtotal: 49900, discount: 49900, vatRateBp: 2000, vat: 0, total: 0 });
+  });
+
+  it('category coupon never discounts more than eligible lines', () => {
+    const t = calculateTotals([sofa, headphones], 'GB', { discountPercentage: 100, category: 'electronics' });
+    expect(t.discount).toBe(7999);
+    expect(t.discount).toBeLessThanOrEqual(t.subtotal);
+  });
+
+  it('1 penny: VAT rounds down to 0', () => {
+    const t = calculateTotals([{ unitPrice: 1, quantity: 1, category: null }], 'GB');
+    expect(t).toMatchObject({ subtotal: 1, vat: 0, total: 1 }); // 0.2 -> 0
+  });
+
+  it('3 pence: VAT rounds up to 1', () => {
+    const t = calculateTotals([{ unitPrice: 3, quantity: 1, category: null }], 'GB');
+    expect(t.vat).toBe(1); // 0.6 -> 1
+  });
+
+  it('2 pence: VAT rounds down to 0', () => {
+    const t = calculateTotals([{ unitPrice: 2, quantity: 1, category: null }], 'GB');
+    expect(t.vat).toBe(0); // 0.4 -> 0
+  });
+
+  it('total always equals subtotal - discount + vat', () => {
+    for (const pct of [0, 1, 7, 33, 50, 99, 100]) {
+      for (const country of ['GB', 'IE'] as const) {
+        const t = calculateTotals([sofa, headphones, { unitPrice: 3, quantity: 7, category: null }], country, {
+          discountPercentage: pct,
+          category: null,
+        });
+        expect(t.total).toBe(t.subtotal - t.discount + t.vat);
+        expect(t.total).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+});
+
