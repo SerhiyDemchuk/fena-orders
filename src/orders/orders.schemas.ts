@@ -28,8 +28,11 @@ export const listOrdersQuerySchema = z
   .object({
     email: emailSchema,
     limit: z.coerce.number().int().min(1).max(100).default(50),
+    paymentStatus: z.enum(['pending', 'paid', 'expired', 'refunded']).optional(),
   })
   .strict();
+
+export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;
 
 export const getOrderQuerySchema = z.object({ email: emailSchema }).strict();
 
@@ -43,4 +46,3 @@ export const paymentBodySchema = z
   .strict();
 
 export const refundBodySchema = z.object({ email: emailSchema }).strict();
-

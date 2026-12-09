@@ -35,7 +35,7 @@ const rowOf = (orderId: string) => prisma.outbox.findFirstOrThrow({ where: { ord
 const failing = () => vi.fn().mockRejectedValue(new Error('SMTP down'));
 
 describe('backoffMs', () => {
-  it('doubles and caps at 10 minutes / удваивается и ограничен 10 минутами', () => {
+  it('doubles and caps at 10 minutes', () => {
     expect(backoffMs(1)).toBe(10_000);
     expect(backoffMs(2)).toBe(20_000);
     expect(backoffMs(3)).toBe(40_000);
@@ -44,12 +44,12 @@ describe('backoffMs', () => {
 });
 
 describe('renderOrderConfirmation', () => {
-  it('formats money in minor units / форматирует суммы из minor units', () => {
+  it('formats money in minor units', () => {
     expect(formatMoney(49900, 'GBP')).toBe('£499.00');
     expect(formatMoney(5, 'EUR')).toBe('€0.05');
   });
 
-  it('includes items, VAT and total, discount only when present / включает позиции, НДС и итог, скидку только если она есть', () => {
+  it('includes items, VAT and total, discount only when present', () => {
     const base = {
       id: 'abcdef12-0000-4000-8000-000000000000', currency: 'GBP',
       items: [{ name: 'Sofa', quantity: 2, lineTotal: 99800 }],
@@ -67,7 +67,7 @@ describe('renderOrderConfirmation', () => {
 });
 
 describe('processOutbox', () => {
-  it('sends the email and marks the row as sent / отправляет письмо и помечает sent', async () => {
+  it('sends the email and marks the row as sent', async () => {
     const orderId = await createPaid();
     const send = vi.fn().mockResolvedValue(undefined);
 
@@ -83,7 +83,7 @@ describe('processOutbox', () => {
     expect(message.text).toContain('Gift card');
   });
 
-  it('failed delivery does not touch the order / сбой доставки не затрагивает заказ', async () => {
+  it('failed delivery does not touch the order', async () => {
     const orderId = await createPaid();
     await processOutbox({ send: failing() });
 
@@ -91,7 +91,7 @@ describe('processOutbox', () => {
     expect(order).toMatchObject({ paymentStatus: 'paid', status: 'confirmed' });
   });
 
-  it('failure schedules a retry with backoff / сбой планирует повтор с задержкой', async () => {
+  it('failure schedules a retry with backoff', async () => {
     const orderId = await createPaid();
     const before = Date.now();
     expect(await processOutbox({ send: failing() })).toEqual({ sent: 0, failed: 1 });
@@ -101,7 +101,7 @@ describe('processOutbox', () => {
     expect(row.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(before + 9_000);
   });
 
-  it('does not retry before nextAttemptAt / не повторяет до наступления nextAttemptAt', async () => {
+  it('does not retry before nextAttemptAt', async () => {
     await createPaid();
     await processOutbox({ send: failing() });
 
@@ -110,7 +110,7 @@ describe('processOutbox', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('retries when due and then succeeds / повторяет в срок и успешно доставляет', async () => {
+  it('retries when due and then succeeds', async () => {
     const orderId = await createPaid();
     await processOutbox({ send: failing() });
     await prisma.outbox.updateMany({ data: { nextAttemptAt: new Date(Date.now() - 1000) } });
@@ -120,7 +120,7 @@ describe('processOutbox', () => {
     expect(await rowOf(orderId)).toMatchObject({ status: 'sent', attempts: 2 });
   });
 
-  it('becomes dead after max attempts and is never picked again / становится dead после лимита и больше не берётся', async () => {
+  it('becomes dead after max attempts and is never picked again', async () => {
     const orderId = await createPaid();
     await prisma.outbox.updateMany({ data: { attempts: 2 } });
 
@@ -133,7 +133,7 @@ describe('processOutbox', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('skips rows locked by another worker / пропускает строки, занятые другим воркером', async () => {
+  it('skips rows locked by another worker', async () => {
     await createPaid();
     await prisma.outbox.updateMany({ data: { lockedUntil: new Date(Date.now() + 60_000) } });
 
@@ -142,7 +142,7 @@ describe('processOutbox', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('picks up rows with an expired lock (crashed worker) / подбирает строки с истёкшей блокировкой (упавший воркер)', async () => {
+  it('picks up rows with an expired lock (crashed worker)', async () => {
     const orderId = await createPaid();
     await prisma.outbox.updateMany({ data: { lockedUntil: new Date(Date.now() - 1000) } });
 
@@ -151,7 +151,7 @@ describe('processOutbox', () => {
     expect((await rowOf(orderId)).status).toBe('sent');
   });
 
-  it('three workers send each email exactly once / три воркера отправляют каждое письмо ровно один раз', async () => {
+  it('three workers send each email exactly once', async () => {
     for (let i = 0; i < 6; i++) await createPaid();
 
     const keys: string[] = [];

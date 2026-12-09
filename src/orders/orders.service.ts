@@ -4,6 +4,7 @@ import { toOrderDto } from './orders.dto.js';
 import { calculateTotals } from './pricing.js';
 import type { CreateOrderInput } from './orders.schemas.js';
 import { buildLines, validateCoupon } from './order-rules.js';
+import type { ListOrdersQuery } from './orders.schemas.js';
 
 export const ORDER_TTL_MS = 10 * 60 * 1000;
 
@@ -69,12 +70,17 @@ export async function createOrder(input: CreateOrderInput) {
   return toOrderDto(order);
 }
 
-export async function listOrders(email: string, limit: number) {
+export async function listOrders(
+  email: string,
+  { limit, paymentStatus }: Omit<ListOrdersQuery, 'email'>,
+) {
   const customer = await prisma.customer.findUnique({ where: { email } });
   if (!customer) throw new HttpError(404, 'Customer not found');
 
   const orders = await prisma.order.findMany({
-    where: { customerId: customer.id },
+    // undefined means "no condition", so no filter when paymentStatus is absent
+    // undefined означает «без условия», поэтому без paymentStatus фильтра нет
+    where: { customerId: customer.id, paymentStatus },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
     include: orderInclude,
