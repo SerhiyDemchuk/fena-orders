@@ -23,8 +23,8 @@ export async function ordersRoutes(app: FastifyInstance) {
 
   // to get list of orders
   app.get('/orders', async (req) => {
-    const { email, limit } = validate(listOrdersQuerySchema, req.query);
-    return listOrders(email, limit);
+    const { email, ...filters } = validate(listOrdersQuerySchema, req.query);
+    return listOrders(email, filters);
   });
 
   // to get product from order

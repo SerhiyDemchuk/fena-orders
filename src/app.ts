@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import { config } from './config.js';
 import { HttpError } from './errors.js';
 import { productsRoutes } from './products/products.routes.js';
 import { ordersRoutes } from './orders/orders.routes.js';
@@ -22,6 +24,9 @@ export function buildApp() {
     console.error('Unhandled error:', err);
     return reply.status(500).send({ error: 'Internal server error' });
   });
+
+  // Only the frontend origin may call the API from a browser.
+  app.register(cors, { origin: [config.FRONTEND_ORIGIN] });
 
   app.get('/health', async () => {
     return { status: 'ok' };

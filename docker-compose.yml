@@ -18,7 +18,10 @@ services:
   # One-shot job: apply migrations and seed, then exit.
   migrate:
     build: .
-    command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+    command: >
+      sh -c "npx prisma migrate deploy &&
+             DATABASE_URL=postgres://postgres:postgres@db:5432/orders_test npx prisma migrate deploy &&
+             npx prisma db seed"
     environment:
       DATABASE_URL: postgres://postgres:postgres@db:5432/orders
     depends_on:

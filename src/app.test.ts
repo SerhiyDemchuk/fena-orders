@@ -51,3 +51,32 @@ describe('error formats', () => {
     await app.close();
   });
 });
+
+describe('CORS', () => {
+  it('answers preflight for the frontend origin', async () => {
+    const app = buildApp();
+    const res = await app.inject({
+      method: 'OPTIONS',
+      url: '/orders',
+      headers: {
+        origin: 'http://localhost:5173',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type',
+      },
+    });
+    expect(res.statusCode).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    await app.close();
+  });
+
+  it('does not allow a foreign origin', async () => {
+    const app = buildApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/products',
+      headers: { origin: 'http://evil.example' },
+    });
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    await app.close();
+  });
+});
