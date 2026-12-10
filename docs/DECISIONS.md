@@ -1,70 +1,40 @@
+
 # Decisions, assumptions, limitations
 
-## Key technical decisions
+## Key decisions
 
-- **PostgreSQL only, no Redis or broker.** Orders, stock and the email outbox must change
-  atomically, which a single database gives for free. Row locks (`FOR UPDATE SKIP LOCKED`)
-  replace a distributed lock. A real broker would be added when volume requires it.
-- **Conditional updates for state changes.** Every transition is
-  `UPDATE ... WHERE paymentStatus = <expected>`. No read-then-write, so double clicks,
-  retries and the expiry worker cannot corrupt state.
-- **Transactional outbox for emails.** The email intent is written in the payment transaction.
-  A crash between commit and send cannot lose the email, and payment never waits for the provider.
-- **Money as integers (minor units).** Rounding is half-up, applied once for the discount and once
-  for VAT, in a pure function covered by unit tests.
-- **Order lines are snapshots.** Name, unit price and category are copied, so later product
-  changes do not alter old orders.
-- **Fastify + Zod.** Every input (body, query, params) is validated at the boundary.
-- **Frontend never calculates money.** Totals come from the server, so there is one
-  place to fix rounding.
+- **PostgreSQL only.** Transactions keep order, stock and outbox changes atomic; row locks coordinate workers.
+- **Conditional state updates** (`UPDATE ... WHERE status = <expected>`) prevent conflicting transitions.
+- **Transactional outbox.** Email intent is committed with payment; delivery is asynchronous and at-least-once, with a stable idempotency key.
+- **Money in integer minor units**, with half-up rounding for discount and VAT.
+- **Order lines are snapshots** of product name, price and category.
+- **Fastify + Zod:** inputs are validated at the API boundary; the frontend never calculates money.
 
-## Business assumptions
+## Assumptions
 
-1. Delivery country is taken from the customer record. VAT: GB 20%, IE 23%, applied to the
-   amount after discount.
-2. Prices come from the price list in the customer's order currency. A product without a price
-   in that currency cannot be ordered (422). No currency conversion.
-3. One coupon per order. It must belong to the customer, must not be expired, and a category
-   coupon requires a matching product. The discount applies only to matching lines.
-   Coupon codes are case-insensitive.
-4. Coupons are reusable (the data has no "used" flag).
-5. Stock is reserved at order creation and returned on expiry. Products with
-   `allowSellingWhenOutOfStock` can go below zero (pre-order).
-6. Refund is full only. Stock is not restocked and counters are not changed on refund.
-7. Failed payment attempts keep the order `pending` and can be retried until expiry.
-8. A 100% coupon produces a zero-total order that goes through the same payment flow.
-9. A customer is identified by email (authentication is out of scope).
-10. Duplicate products in one order are rejected (400).
+1. Delivery country comes from the customer. VAT: GB 20%, IE 23%, applied after discount.
+2. Prices use the customer's currency; products without a matching price cannot be ordered (422). No conversion.
+3. One customer-owned, non-expired coupon per order. Category coupons apply only to matching lines. Codes are case-insensitive.
+4. Coupons are reusable (no usage tracking in the data model).
+5. Stock is reserved at order creation and restored on expiry; pre-order products may have negative stock.
+6. Refunds are full only; stock and counters are unchanged.
+7. Failed payments keep orders `pending` and can be retried until expiry.
+8. Customers are identified by email; authentication is out of scope.
+9. Duplicate products in one order are rejected (400).
+10. A 100% coupon produces a zero-total order using the same payment flow.
 
 ## Known limitations
 
 - No authentication: anyone who knows an email can see its orders.
-- Coupons are reusable.
-- Payment and expiry compare time using the application clock in the payment
-  request, while the worker uses the database clock.
-- Email retries have no jitter, so a mass failure produces synchronised retries.
-- The expiry loop and the outbox loop share one worker process.
-- The frontend polls every 5 seconds instead of using push updates.
-- The image runs TypeScript through `tsx` and contains dev dependencies.
-- Concurrency of the deadlock-prone case (opposite item order) is prevented by sorting,
-  not covered by a deterministic test.
-- Pagination is a simple `limit`, no cursor.
+- Payment uses the application clock; the worker uses the database clock.
+- Email retries have no jitter; expiry and email loops share one worker process.
+- The frontend polls every 5 seconds; pagination has no cursor.
+- The Docker image runs TypeScript through `tsx` and includes dev dependencies.
+- Deadlocks from opposite item ordering are mitigated by sorting; no deterministic test covers this case.
 
 ## Production readiness
 
-**Infrastructure**: managed PostgreSQL with backups and a replica, load balancer with health checks,
-a container orchestrator with rolling deploys, secrets manager instead of `.env` files,
-HTTPS termination, CDN for the frontend.
-
-**Reliability**: replace the table-based queue with a broker (or keep the outbox and publish
-to a queue), add jitter and a dead-letter alert, separate the expiry and email workers, run
-migrations as a deployment step, add a `CHECK` constraint for coupon percentage.
-
-**Security**: authentication and authorisation for customers, rate limiting, request size limits,
-audit log for refunds, dependency scanning.
-
-**Observability**: structured logs with request ids, metrics (orders, payment failures,
-outbox lag, dead emails), alerts on stuck outbox rows and growing expiry backlog.
-
-**Quality**: CI pipeline (typecheck, tests, build), multi-stage production image,
-load test of the stock reservation path, contract tests with the real payment and email providers.
+- **Infrastructure:** managed PostgreSQL with backups, replication and failover; load balancer, orchestrator, secrets manager, HTTPS, CDN.
+- **Reliability:** publish outbox events to a message broker; add jitter, dead-letter handling and alerts; separate workers; run migrations during deployment; add a coupon percentage `CHECK` constraint.
+- **Security:** authentication, authorisation, rate limiting and refund audit log.
+- **Observability and quality:** structured logs, metrics, CI pipeline and multi-stage production image.
