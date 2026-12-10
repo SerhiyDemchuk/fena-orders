@@ -1,19 +1,19 @@
-import type { FastifyInstance } from 'fastify';
-import { validate } from '../validate.js';
 import {
   createOrderSchema,
   getOrderQuerySchema,
   listOrdersQuerySchema,
-  orderIdParamsSchema, paymentBodySchema, refundBodySchema,
-} from './orders.schemas.js';
-import {
-  createOrder,
-  getOrder,
-  listOrders,
-  payOrder, refundOrder,
-} from './orders.service.js';
+  orderIdParamsSchema,
+  paymentBodySchema,
+  refundBodySchema,
+} from '@/orders/orders.schemas.js';
+import { createOrder } from '@/orders/services/create-order.js';
+import { payOrder } from '@/orders/services/pay-order.js';
+import { getOrder, listOrders } from '@/orders/services/read-orders.js';
+import { refundOrder } from '@/orders/services/refund-order.js';
+import { validate } from '@/shared/validate.js';
+import type { FastifyInstance } from 'fastify';
 
-export async function ordersRoutes(app: FastifyInstance) {
+export async function ordersRoutes (app: FastifyInstance) {
   // to create order
   app.post('/orders', async (req, reply) => {
     const input = validate(createOrderSchema, req.body);

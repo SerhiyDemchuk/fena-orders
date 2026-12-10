@@ -1,5 +1,10 @@
-import { HttpError } from '../errors.js';
-import type { AppliedCoupon, Category, Currency, PricedLine } from './pricing.js';
+import type {
+  AppliedCoupon,
+  Category,
+  Currency,
+  PricedLine,
+} from '@/orders/domain/pricing.js';
+import { HttpError } from '@/shared/errors.js';
 
 export type ProductForOrder = {
   id: string;

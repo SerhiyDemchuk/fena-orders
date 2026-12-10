@@ -1,4 +1,4 @@
-import type { PrismaClient } from '../generated/prisma/client.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 
 const customers = [
   { id: 'cus_alice', name: 'Alice Smith', email: 'alice@example.com', deliveryCountry: 'GB', orderCurrency: 'GBP' },

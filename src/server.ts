@@ -1,5 +1,5 @@
-import { buildApp } from './app.js';
-import { config } from './config.js';
+import { buildApp } from '@/app.js';
+import { config } from '@/config.js';
 
 const app = buildApp();
 

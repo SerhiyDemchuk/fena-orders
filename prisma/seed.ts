@@ -1,5 +1,5 @@
-import { prisma } from '../src/prisma.js';
-import { seedData } from '../src/seed-data.js';
+import { prisma } from '../src/db/prisma.js';
+import { seedData } from '../src/db/seed-data.js';
 
 try {
   // Seed only an empty database so a restart never resets stock.

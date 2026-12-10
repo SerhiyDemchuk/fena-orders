@@ -1,5 +1,5 @@
+import { prisma } from '@/db/prisma.js';
 import type { FastifyInstance } from 'fastify';
-import { prisma } from '../prisma.js';
 
 export async function productsRoutes(app: FastifyInstance) {
   app.get('/products', async () => {

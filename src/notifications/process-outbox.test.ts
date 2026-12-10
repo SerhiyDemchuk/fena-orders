@@ -1,10 +1,10 @@
-import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
-import { prisma } from '../prisma.js';
+import { prisma } from '../db/prisma.js';
 import { resetDb } from '../test-helpers.js';
-import { backoffMs, processOutbox } from './process.js';
-import { formatMoney, renderOrderConfirmation } from '../mail/templates.js';
-import type { EmailMessage } from '../mail/mailer.js';
+import type { EmailMessage } from './mailer.js';
+import { backoffMs, processOutbox } from './process-outbox.js';
+import { formatMoney, renderOrderConfirmation } from './templates.js';
 
 const app = buildApp();
 

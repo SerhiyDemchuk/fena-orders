@@ -43,3 +43,5 @@ export function toOrderDto(o: OrderRecord) {
     refundedAt: o.refundedAt,
   };
 }
+
+export const orderInclude = { items: { orderBy: { id: 'asc' } } } as const;
