@@ -50,6 +50,7 @@ docker compose up -d                  # if not already running
 cp .env.example .env
 cp .env.test.example .env.test
 npm install
+npm run setup
 npm run db:generate                   # generates the Prisma client
 npm test
 ```
