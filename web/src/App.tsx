@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import ShopPage from './ShopPage.tsx';
-import OrdersPage from './OrdersPage';
+import OrdersPage from './OrdersPage.tsx';
 
 export default function App() {
   const [email, setEmail] = useState('alice@example.com');

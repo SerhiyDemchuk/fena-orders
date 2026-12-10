@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
-import { buildApp } from './app.js';
-import { resetDb } from './test-helpers.js';
-import { prisma } from './prisma.js';
+import { buildApp } from '@/app.js';
+import { prisma } from '@/db/prisma.js';
+import { resetDb } from '@/test-helpers.js';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 beforeEach(async () => {
   await resetDb();

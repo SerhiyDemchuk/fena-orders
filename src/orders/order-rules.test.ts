@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { HttpError } from '../errors.js';
-import { createOrderSchema } from './orders.schemas.js';
-import { buildLines, validateCoupon, type ProductForOrder } from './order-rules.js';
+import {
+  buildLines,
+  type ProductForOrder,
+  validateCoupon,
+} from '@/orders/domain/order-rules.js';
+import { createOrderSchema } from '@/orders/orders.schemas.js';
+import { HttpError } from '@/shared/errors.js';
+import { describe, expect, it } from 'vitest';
 
 const sofa: ProductForOrder = {
   id: 'prod_sofa', name: 'Sofa', category: 'furniture', priceGbpMinor: 49900, priceEurMinor: 57900,

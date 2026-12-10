@@ -1,7 +1,10 @@
-import { prisma } from '../prisma.js';
 import { config } from '../config.js';
-import type { Mailer } from '../mail/mailer.js';
-import { renderOrderConfirmation, type OrderConfirmationPayload } from '../mail/templates.js';
+import { prisma } from '../db/prisma.js';
+import type { Mailer } from './mailer.js';
+import {
+  type OrderConfirmationPayload,
+  renderOrderConfirmation,
+} from './templates.js';
 
 // 10s, 20s, 40s, ... capped at 10 minutes
 export function backoffMs(attempts: number): number {

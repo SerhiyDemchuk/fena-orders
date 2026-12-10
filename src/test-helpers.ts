@@ -1,5 +1,5 @@
-import { prisma } from './prisma.js';
-import { seedData } from './seed-data.js';
+import { prisma } from '@/db/prisma.js';
+import { seedData } from '@/db/seed-data.js';
 
 export async function resetDb() {
   if (!process.env.DATABASE_URL?.includes('_test')) {

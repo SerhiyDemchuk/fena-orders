@@ -1,9 +1,9 @@
-import Fastify from 'fastify';
+import { config } from '@/config.js';
+import { ordersRoutes } from '@/orders/orders.routes.js';
+import { productsRoutes } from '@/products/products.routes.js';
+import { HttpError } from '@/shared/errors.js';
 import cors from '@fastify/cors';
-import { config } from './config.js';
-import { HttpError } from './errors.js';
-import { productsRoutes } from './products/products.routes.js';
-import { ordersRoutes } from './orders/orders.routes.js';
+import Fastify from 'fastify';
 
 export function buildApp() {
   const app = Fastify({ logger: false });

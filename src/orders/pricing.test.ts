@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { calculateTotals, type PricedLine } from './pricing.js';
+import { calculateTotals, type PricedLine } from '@/orders/domain/pricing.js';
+import { describe, expect, it } from 'vitest';
 
 const sofa: PricedLine = { unitPrice: 49900, quantity: 1, category: 'furniture' };
 const headphones: PricedLine = { unitPrice: 7999, quantity: 1, category: 'electronics' };

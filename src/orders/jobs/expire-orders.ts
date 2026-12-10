@@ -1,15 +1,16 @@
-import { prisma } from '../prisma.js';
+import { prisma } from '@/db/prisma.js';
 
 async function expireNextOrder(): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     // The column stores UTC values without a time zone, so we compare it against now() in UTC.
     const rows = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "Order"
-      WHERE "paymentStatus" = 'pending'
-        AND "expiresAt" <= (now() AT TIME ZONE 'UTC')
-      ORDER BY "expiresAt"
-      LIMIT 1
-      FOR UPDATE SKIP LOCKED`;
+        SELECT id
+        FROM "Order"
+        WHERE "paymentStatus" = 'pending'
+          AND "expiresAt" <= (now() AT TIME ZONE 'UTC')
+        ORDER BY "expiresAt" LIMIT 1
+      FOR
+        UPDATE SKIP LOCKED`;
 
     const row = rows[0];
     if (!row) return false;

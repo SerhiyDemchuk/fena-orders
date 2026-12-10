@@ -1,5 +1,5 @@
+import { HttpError } from '@/shared/errors.js';
 import { z } from 'zod';
-import { HttpError } from './errors.js';
 
 export function validate<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
   const result = schema.safeParse(data);
